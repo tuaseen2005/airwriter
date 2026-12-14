@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>camera test: running</title>
+<style>html,body{margin:0;height:100%;background:#000}iframe{border:0;width:1280px;height:720px}</style>
+</head>
+<body>
+<iframe id="app" src="../index.html" allow="camera; fullscreen"></iframe>
+<script>
+// Starts the app's camera, runs it for a while, and puts the result in the page title
+// (a test browser can read titles without any tools).
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+(async () => {
+  const report = (o) => { document.title = "RESULT " + JSON.stringify(o); };
+  try {
+    const f = document.getElementById("app");
+    await new Promise((r) => f.addEventListener("load", r, { once: true }));
+    const w = f.contentWindow, d = f.contentDocument;
+    const errors = [];
+    w.addEventListener("error", (e) => errors.push(String(e.message)));
+    const orig = w.console.error;
+    w.console.error = (...a) => { errors.push(a.map(String).join(" ").slice(0, 200)); orig.apply(w.console, a); };
+    for (let i = 0; i < 120 && d.getElementById("boot-start").disabled; i++) await sleep(500);
+    const engine = d.querySelector("#b-engine .v").textContent;
+    d.getElementById("boot-start").click();
+    await sleep(9000);
+    const A = w.airwriter;
+    const live1 = { state: A.cam.state, fps: Math.round(A.fps) };
+    // cut the camera: the app must notice (no new pictures), say so, and reconnect by itself
+    const states = [];
+    const orig2 = A.cam.onState;
+    A.cam.onState = (s) => { states.push(s); orig2(s); };
+    A.cam.stream.getVideoTracks()[0].stop();
+    await sleep(9000);
+    const reconnect = { states, now: A.cam.state, fps: Math.round(A.fps), log: A.hud.log.map((l) => l.msg) };
+    report({
+      live1, reconnect,
+      engine, state: A.cam.state, fps: Math.round(A.fps), video: [A.view.vw, A.view.vh], screen: [A.view.W, A.view.H],
+      gesture: A.writer.gesture, alertHidden: d.getElementById("alert").hidden, clock: d.getElementById("clock").textContent,
+      element: [d.getElementById("video").videoWidth, d.getElementById("video").videoHeight],
+      track: A.cam.stream && A.cam.stream.getVideoTracks()[0].getSettings(),
+      pixel: (() => { const c = d.getElementById("view"); const g = c.getContext("2d"); return Array.from(g.getImageData(c.width / 2, c.height / 2, 1, 1).data); })(),
+      errors,
+    });
+  } catch (e) {
+    report({ error: String(e) });
+  }
+})();
+</script>
+</body>
+</html>

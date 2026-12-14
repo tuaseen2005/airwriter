@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Air Writer</title>
+<meta name="description" content="Write in the air with your finger. Your camera follows your hand and a neural network reads each letter. Runs in your browser; the camera picture never leaves your device.">
+<meta name="theme-color" content="#05080c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--k:1;--base:540px;--cyan:#40e8ff;--dim:#1e7d96;--faint:#0c3746;--green:#50ff82;--amber:#ffb928;--red:#ff505a;--grey:#a0aaaf;
+  --bg:#05080c;--mono:"JetBrains Mono",Consolas,"Cascadia Mono",Menlo,monospace;
+  --safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);--safe-l:env(safe-area-inset-left,0px);--safe-r:env(safe-area-inset-right,0px);
+  color-scheme:dark}
+*{box-sizing:border-box;margin:0;min-width:0}
+html,body{height:100%;background:var(--bg);color:var(--cyan);font:16px/1.4 var(--mono);overflow:hidden;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+canvas#view{position:fixed;left:0;top:0;touch-action:none;cursor:crosshair}
+/* the camera picture plays (really visible, so every browser keeps decoding it) behind the canvas, which covers it */
+video{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none;background:#000}
+[hidden]{display:none!important}
+#probe{position:absolute;visibility:hidden;white-space:pre;font-weight:700;font-size:calc(60px*var(--k))}
+
+/* corner brackets drawn with gradients: --bc colour, --bl length, --bt thickness, --bf fill */
+.brk{--bc:var(--cyan);--bl:22px;--bt:2px;--bf:rgba(0,0,0,.58);
+  background:
+   linear-gradient(var(--bc),var(--bc)) left top/var(--bl) var(--bt) no-repeat,
+   linear-gradient(var(--bc),var(--bc)) left top/var(--bt) var(--bl) no-repeat,
+   linear-gradient(var(--bc),var(--bc)) right top/var(--bl) var(--bt) no-repeat,
+   linear-gradient(var(--bc),var(--bc)) right top/var(--bt) var(--bl) no-repeat,
+   linear-gradient(var(--bc),var(--bc)) left bottom/var(--bl) var(--bt) no-repeat,
+   linear-gradient(var(--bc),var(--bc)) left bottom/var(--bt) var(--bl) no-repeat,
+   linear-gradient(var(--bc),var(--bc)) right bottom/var(--bl) var(--bt) no-repeat,
+   linear-gradient(var(--bc),var(--bc)) right bottom/var(--bt) var(--bl) no-repeat,
+   var(--bf)}
+.glow{text-shadow:0 0 calc(4px*var(--k)) rgba(64,232,255,.85),0 0 calc(12px*var(--k)) rgba(64,232,255,.45)}
+
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud button,#hud .panel{pointer-events:auto}
+.brand{position:absolute;left:calc(22px*var(--k) + var(--safe-l));top:calc(14px*var(--k) + var(--safe-t));font-size:calc(13px*var(--k));color:var(--dim);white-space:nowrap}
+.brand b{font-size:calc(17px*var(--k));color:var(--cyan);margin-right:calc(14px*var(--k))}
+#clock{position:absolute;right:calc(24px*var(--k) + var(--safe-r));top:calc(16px*var(--k) + var(--safe-t));font-size:calc(14px*var(--k));color:var(--dim);white-space:pre}
+
+/* the text, written on the screen */
+#box{position:absolute;left:6%;right:6%;top:calc(40px*var(--k) + var(--safe-t));height:calc(172px*var(--k));--bl:calc(22px*var(--k))}
+#box::before{content:"";position:absolute;left:calc(30px*var(--k));top:0;width:calc(120px*var(--k));height:1px;background:var(--cyan)}
+#box header{position:absolute;left:calc(16px*var(--k));right:calc(16px*var(--k));top:calc(8px*var(--k));display:flex;flex-wrap:wrap;align-items:center;
+  gap:2px calc(18px*var(--k));font-size:calc(14px*var(--k));white-space:nowrap}
+#box header b{color:var(--cyan)}
+#last{font-weight:700}
+#alts{display:flex;gap:calc(8px*var(--k))}
+.alt{font:inherit;color:var(--dim);background:none;border:1px solid var(--faint);padding:0 calc(6px*var(--k));min-height:calc(22px*var(--k));cursor:pointer}
+.alt:hover,.alt:focus-visible{color:var(--cyan);border-color:var(--dim);outline:none}
+#count{margin-left:auto;color:var(--dim);white-space:pre}
+#rows{position:absolute;left:calc(26px*var(--k));right:calc(26px*var(--k));top:calc(36px*var(--k));bottom:calc(8px*var(--k));
+  display:flex;flex-direction:column;justify-content:center;font-weight:700;font-size:calc(60px*var(--k));line-height:1.04}
+.line{white-space:pre;overflow:hidden}
+.pre{color:var(--dim);margin-right:calc(14px*var(--k))}
+.ok{color:var(--cyan);text-shadow:0 0 calc(5px*var(--k)) rgba(64,232,255,.9),0 0 calc(16px*var(--k)) rgba(64,232,255,.5)}
+.hot{color:#fff;text-shadow:0 0 calc(8px*var(--k)) #fff,0 0 calc(22px*var(--k)) rgba(64,232,255,.9)}
+.dec{color:#fff;text-shadow:0 0 calc(6px*var(--k)) rgba(64,232,255,.9)}
+.cur{display:inline-block;width:.43em;height:.62em;margin-left:.06em;background:var(--cyan);vertical-align:-.04em;animation:blink .9s steps(1) infinite}
+.ph{font-size:calc(20px*var(--k));font-weight:400;color:var(--dim);margin-right:calc(14px*var(--k));vertical-align:.4em}
+@keyframes blink{50%{opacity:0}}
+
+#hint{position:absolute;left:0;right:0;top:calc(var(--base) + 34px*var(--k));text-align:center;font-size:calc(13px*var(--k));color:var(--dim);white-space:nowrap}
+
+/* bottom: event log, status, watermark, buttons */
+#log{position:absolute;left:calc(24px*var(--k) + var(--safe-l));bottom:calc(20px + var(--safe-b));font-size:calc(14px*var(--k));line-height:1.5;display:flex;flex-direction:column-reverse;white-space:nowrap}
+#side{position:absolute;right:calc(18px*var(--k) + var(--safe-r));bottom:calc(14px + var(--safe-b));display:flex;flex-direction:column;align-items:flex-end;gap:calc(10px*var(--k))}
+#status{--bc:var(--dim);--bl:12px;--bt:1px;--bf:rgba(0,0,0,.5);padding:calc(12px*var(--k)) calc(16px*var(--k));font-size:calc(15px*var(--k));
+  display:grid;grid-template-columns:auto auto auto;column-gap:calc(18px*var(--k));min-width:calc(236px*var(--k));position:relative}
+#status span:nth-child(3n+1){color:var(--dim)}
+#status span:nth-child(3n+2){font-weight:700;color:var(--cyan)}
+#pendot{position:absolute;right:calc(14px*var(--k));top:calc(16px*var(--k));width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+#mark{display:flex;align-items:center;gap:calc(12px*var(--k));font-weight:700;font-size:calc(15px*var(--k));opacity:.75;padding-right:calc(28px*var(--k))}
+#mark::before{content:"";width:calc(34px*var(--k));height:1px;background:var(--dim)}
+#bar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + var(--safe-b));display:flex;gap:8px}
+.btn{font:700 14px/1 var(--mono);letter-spacing:.06em;color:var(--cyan);background:rgba(0,12,16,.72);border:1px solid var(--dim);min-height:44px;padding:0 16px;cursor:pointer}
+.btn:hover{border-color:var(--cyan)}
+.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.btn:active{background:rgba(64,232,255,.18)}
+.btn:disabled{color:var(--faint);border-color:var(--faint);cursor:default}
+.btn.main{background:rgba(64,232,255,.12);border-color:var(--cyan)}
+
+/* centred panels */
+.center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,640px);max-height:88dvh;overflow:auto;padding:24px 26px}
+#alert{--ac:var(--red);top:calc(42% + 60px);--bc:var(--ac);--bl:22px;--bf:rgba(0,0,0,.75);text-align:center;animation:pulse 1s steps(1) infinite}
+#alert h2{font-size:clamp(18px,calc(26px*var(--k)),26px);color:var(--ac);text-shadow:0 0 10px var(--ac);margin-bottom:10px}
+#alert-lines{font-size:13px;color:var(--grey);line-height:1.8}
+#alert .row{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+@keyframes pulse{50%{--bc:var(--dim)}}
+.panel{--bf:rgba(2,6,9,.94)}
+.panel h2{font-size:18px;margin-bottom:14px;color:var(--cyan)}
+.menu{display:grid;gap:8px}
+.menu .btn{text-align:left;width:100%}
+.help dl{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px;margin-bottom:16px}
+.help dt{font-weight:700;color:var(--cyan)}
+.help dd{color:var(--grey)}
+.help p{font-size:13px;color:var(--grey);margin-bottom:10px}
+.help .keys{color:var(--dim)}
+
+/* start screen */
+#boot{position:fixed;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(5,20,28,.55),rgba(2,5,8,.96) 70%);pointer-events:auto;padding:16px}
+#boot .center{position:static;transform:none}
+#boot h1{font-size:clamp(30px,7vw,46px);line-height:1.05;letter-spacing:.02em;margin-bottom:6px}
+#boot .sub{color:var(--dim);font-size:12px;margin-bottom:18px}
+#boot .lead{color:#cfefff;font-size:15px;margin-bottom:18px;max-width:58ch}
+.load{font-size:13px;margin-bottom:20px;display:grid;gap:4px}
+.load div{display:grid;grid-template-columns:auto 1fr auto;gap:10px;color:var(--dim)}
+.load .n{color:var(--cyan)}
+.load .v{text-align:right;overflow:hidden;white-space:nowrap}
+.load .s{color:var(--amber);white-space:pre}
+#boot .row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+#boot .note{font-size:12px;color:var(--dim)}
+#boot .mark{margin-top:14px;font-size:13px;font-weight:700;opacity:.75}
+
+.narrow #log,.narrow #hint,.narrow .brand span{display:none}
+.narrow #side{bottom:calc(72px + var(--safe-b))}
+.narrow #bar{left:8px;right:8px;transform:none}
+.narrow #bar .btn{flex:1;padding:0 6px;font-size:13px}
+.narrow #status{min-width:0}
+.short #hint,.short #log,.short #status{display:none}
+.short #bar .btn{min-height:40px}
+.narrow .help dl{grid-template-columns:1fr;gap:2px}
+.narrow .help dd{margin-bottom:8px}
+.narrow .center{padding:20px 18px}
+@media (hover:none) and (pointer:coarse){.help .keys{display:none}}
+@media (prefers-reduced-motion:reduce){.cur,#alert{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<video id="video" playsinline muted autoplay></video>
+<span id="probe">MMMMMMMMMM</span>
+
+<div id="hud">
+  <div class="brand"><b class="glow">AIR//WRITER</b><span>v2.0  NEURAL HANDWRITING INTERFACE</span></div>
+  <div id="clock">FPS 00   00:00:00</div>
+
+  <section id="box" class="brk" aria-label="Your text">
+    <header><b>OUTPUT // TEXT</b><span id="last"></span><span id="alts"></span><span id="count">CHARS 000   LINES 01</span></header>
+    <div id="rows" aria-live="polite"></div>
+  </section>
+
+  <div id="hint">INDEX UP = WRITE  |  FOLD = LIFT  |  PALM = SPACE  |  THUMB OUT = DELETE  |  F = FULL SCREEN  |  H = HIDE</div>
+
+  <div id="log"></div>
+  <div id="side">
+    <div id="status" class="brk">
+      <span>PEN</span><span id="st-pen">UP</span><span></span>
+      <span>GESTURE</span><span id="st-gesture">-</span><span></span>
+      <span>MODE</span><span id="st-mode">WRITE</span><span></span>
+      <span>CASE</span><span id="st-case">CAPITALS</span><span></span>
+      <i id="pendot" hidden></i>
+    </div>
+    <div id="mark" class="glow">Tuaseen Builds</div>
+  </div>
+
+  <nav id="bar" aria-label="Controls">
+    <button class="btn" id="space" type="button">SPACE</button>
+    <button class="btn" id="del" type="button">DELETE</button>
+    <button class="btn" id="copy" type="button">COPY</button>
+    <button class="btn" id="menu-btn" type="button" aria-haspopup="true">MENU</button>
+  </nav>
+
+  <div id="alert" class="center brk panel" role="alert" hidden>
+    <h2 id="alert-title">CONNECTING TO CAMERA</h2>
+    <div id="alert-lines"></div>
+    <div class="row">
+      <button class="btn main" id="alert-retry" type="button">RETRY</button>
+      <button class="btn" id="alert-touch" type="button">WRITE BY TOUCH</button>
+    </div>
+  </div>
+
+  <div id="menu" class="center brk panel" role="dialog" aria-label="Menu" hidden>
+    <h2 class="glow">MENU</h2>
+    <div class="menu">
+      <button class="btn" id="m-newline" type="button">NEW LINE</button>
+      <button class="btn" id="m-save" type="button">SAVE TEXT AS A FILE</button>
+      <button class="btn" id="m-clear" type="button">CLEAR ALL TEXT</button>
+      <button class="btn" id="m-small" type="button">SMALL LETTERS: OFF</button>
+      <button class="btn" id="m-caps" type="button">CAPITALS: ON</button>
+      <button class="btn" id="m-mirror" type="button">MIRROR: ON</button>
+      <button class="btn" id="m-full" type="button">FULL SCREEN</button>
+      <button class="btn" id="m-camera" type="button">WRITE BY TOUCH</button>
+      <button class="btn" id="m-help" type="button">HOW TO WRITE</button>
+      <button class="btn main" id="m-close" type="button">CLOSE</button>
+    </div>
+  </div>
+
+  <div id="help" class="center brk panel help" role="dialog" aria-label="How to write" hidden>
+    <h2 class="glow">HOW TO WRITE</h2>
+    <dl>
+      <dt>INDEX FINGER UP</dt><dd>Pen down: write the letter with your fingertip.</dd>
+      <dt>FOLD THE FINGER</dt><dd>Pen up. Wait about 1 second and the letter is read.</dd>
+      <dt>OPEN PALM</dt><dd>Hold still for 1 second: space.</dd>
+      <dt>THUMB OUT OF A FIST</dt><dd>Hold for 1 second: delete the last letter.</dd>
+      <dt>LITTLE FINGER UP</dt><dd>With small letters on: switch CAPITALS on or off.</dd>
+    </dl>
+    <p>Write one letter at a time, between the CAP HEIGHT and BASELINE lines. Letters like T, E or X can have several strokes: put the pen down again before the reading circle fills.</p>
+    <p>On a phone: stand it up so the front camera sees your hand, about an arm's length away. In good light it reads best.</p>
+    <p>No camera? Write with your finger on the screen, or with the mouse.</p>
+    <p class="keys">Keys: Space · Backspace · Enter · 1/2/3 pick another reading · C clear · S save · M mirror · F full screen · H hide hints</p>
+    <button class="btn main" id="help-close" type="button">GOT IT</button>
+  </div>
+</div>
+
+<div id="boot">
+  <div class="center brk panel" style="--bl:26px">
+    <h1 class="glow">AIR//WRITER</h1>
+    <div class="sub">v2.0  NEURAL HANDWRITING INTERFACE</div>
+    <p class="lead">Write in the air with your index finger. The camera follows your hand and a neural network reads each letter as you write it.</p>
+    <div class="load" aria-live="polite">
+      <div id="b-net"><span class="n">LETTER NETWORK</span><span class="v">WAITING</span><span class="s">[ .. ]</span></div>
+      <div id="b-hand"><span class="n">HAND MODEL</span><span class="v">WAITING</span><span class="s">[ .. ]</span></div>
+      <div id="b-engine"><span class="n">TRACKING ENGINE</span><span class="v">WAITING</span><span class="s">[ .. ]</span></div>
+    </div>
+    <div class="row">
+      <button class="btn main" id="boot-start" type="button" disabled>START CAMERA</button>
+      <button class="btn" id="boot-touch" type="button" disabled>WRITE BY TOUCH</button>
+    </div>
+    <p class="note">The camera picture stays on your device. Nothing you write is uploaded.</p>
+    <div class="mark glow">Tuaseen Builds</div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

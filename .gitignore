@@ -1,0 +1,23 @@
+# Python environment and build output
+.venv/
+__pycache__/
+_internal/
+_build/
+build/
+dist/
+*.spec
+AirWriter.exe
+*.zip
+
+# made while using the app: logs, saved texts, and the record of everything written
+logs/
+texts/
+data/
+text_strokes/letters.jsonl
+text_strokes/letters_multi.jsonl
+
+# MediaPipe models: downloaded automatically on first start
+models/*.task
+
+# your own extra rules for this PC (same format as this file), never uploaded
+.localignore

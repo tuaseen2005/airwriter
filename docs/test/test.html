@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Air Writer - letter reader check</title>
+<style>body{background:#05080c;color:#7fe8ff;font:14px/1.5 Consolas,monospace;padding:16px}</style>
+</head>
+<body>
+<pre id="out">running...</pre>
+<script type="module">
+import * as L from "../letters.js";
+const out = document.getElementById("out");
+try {
+  await L.loadNet("../letters.bin");
+  const data = await (await fetch("parity.json", { cache: "no-store" })).json();
+  if (data.letters.join("") !== L.LETTERS.join("")) throw new Error("letter order differs");
+  let imgMax = 0, imgMean = 0, probMax = 0, top1 = 0, caps = 0, right = 0, labelled = 0, ms = 0;
+  const misses = [];
+  for (const [n, s] of data.samples.entries()) {
+    const img = L.renderStrokes(L.trimStrokes(L.cleanStrokes(s.strokes), 0, 0));
+    let d = 0;
+    img.forEach((v, i) => { const e = Math.abs(v - s.img[i]); d = Math.max(d, e); imgMean += e / img.length / data.samples.length; });
+    imgMax = Math.max(imgMax, d);
+    const t = performance.now();
+    const p = L.probs(s.strokes);
+    const r = L.readLetter(s.strokes, true, { capitalsOnly: true });
+    ms += performance.now() - t;
+    p.forEach((v, i) => (probMax = Math.max(probMax, Math.abs(v - s.probs[i]))));
+    const am = (a) => a.indexOf(Math.max(...a));
+    if (am(p) === am(s.probs)) top1++; else misses.push(`#${n} js ${L.LETTERS[am(p)]} py ${L.LETTERS[am(s.probs)]}`);
+    if (r[0][0] === s.caps_read[0][0]) caps++;
+    if (s.label) { labelled++; if (r[0][0] === s.label.toUpperCase()) right++; }
+  }
+  const N = data.samples.length;
+  window.result = { N, top1, caps, imgMax, imgMean, probMax, right, labelled, msPerLetter: ms / N, misses };
+  out.textContent = JSON.stringify(window.result, null, 2);
+} catch (e) {
+  window.result = { error: String(e) };
+  out.textContent = "ERROR " + e.stack;
+}
+</script>
+</body>
+</html>

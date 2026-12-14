@@ -1,0 +1,132 @@
+{
+  // Air Writer in VS Code: double-click this file (or File > Open Workspace from File).
+  // Run and Debug (Ctrl+Shift+D) lists ready-made ways to start the app;
+  // Terminal > Run Task lists building the exe and publishing to GitHub.
+  "folders": [
+    { "name": "Air Writer", "path": "." }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+    "python.terminal.activateEnvironment": true,
+    "files.exclude": {
+      "**/__pycache__": true,
+      "_internal": true,
+      "build": true,
+      "dist": true
+    },
+    "search.exclude": {
+      ".venv": true,
+      "_internal": true,
+      "data": true,
+      "**/*.task": true,
+      "**/*.bin": true,
+      "**/*.pt": true,
+      "docs/test/parity.json": true
+    },
+    "files.associations": { "*.webmanifest": "json" },
+    "editor.rulers": [110]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "Air Writer (camera)",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/app.py",
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Air Writer - small letters too",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/app.py",
+        "args": ["--small-letters"],
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Air Writer - practice mode",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/app.py",
+        "args": ["--practice"],
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Air Writer - mouse (no camera)",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/app.py",
+        "args": ["--mouse"],
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Self-test",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/app.py",
+        "args": ["--selftest"],
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Fine-tune the letter network",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/finetune_letters.py",
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Web version - export the network",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/export_web.py",
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal"
+      },
+      {
+        "name": "Web version - run on this PC (localhost:8765)",
+        "type": "debugpy",
+        "request": "launch",
+        "program": "${workspaceFolder}/web_server.py",
+        "cwd": "${workspaceFolder}",
+        "console": "integratedTerminal",
+        "serverReadyAction": { "pattern": "(http://localhost:\\d+)", "uriFormat": "%s", "action": "openExternally" }
+      }
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Build AirWriter.exe",
+        "type": "shell",
+        "command": "${workspaceFolder}\\build_app.bat",
+        "options": { "cwd": "${workspaceFolder}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "Publish to GitHub (code + browser version)",
+        "type": "shell",
+        "command": "powershell -ExecutionPolicy Bypass -File \"${workspaceFolder}\\publish_github.ps1\"",
+        "options": { "cwd": "${workspaceFolder}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "Make the Desktop / Start menu shortcuts",
+        "type": "shell",
+        "command": "powershell -ExecutionPolicy Bypass -File \"${workspaceFolder}\\make_shortcuts.ps1\"",
+        "options": { "cwd": "${workspaceFolder}" },
+        "problemMatcher": []
+      }
+    ]
+  },
+  "extensions": {
+    "recommendations": ["ms-python.python", "ms-python.debugpy"]
+  }
+}
