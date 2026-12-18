@@ -176,6 +176,27 @@ class Writer {
     if (!this.pen && this.strokes.length && now - this.penUpAt > COMMIT_DELAY) this.commit();
   }
 
+  // ---- finger on the screen / mouse: contact IS the pen, so no 2-frame vote, no lift delay and no
+  // smoothing (the input is already clean). Every move event is fed in, so frame rate doesn't matter.
+  touchDown(pt, t) {
+    if (this.pen && this.cur.length) this.endStroke(t);              // a camera stroke was in progress
+    this.pen = true; this.penVotes = 0; this.releaseAt = null; this.penDownAt = t;
+    this.cur = [pt]; this.curT = [t]; this.smooth = pt; this.lastPt = pt;
+  }
+
+  touchMove(pt, t) {
+    if (!this.pen) return;
+    this.lastPt = pt;
+    if (!this.cur.length || dist(this.cur[this.cur.length - 1], pt) > 1.5) { this.cur.push(pt); this.curT.push(t); }
+  }
+
+  touchUp(pt, t) {
+    if (!this.pen) return;
+    if (pt) this.touchMove(pt, t);
+    this.pen = false; this.releaseAt = null;
+    this.endStroke(t);
+  }
+
   endStroke(now) {
     if (!this.cur.length && this.lastPt) this.cur = [this.lastPt];     // a quick tap: keep it as a dot (i, j)
     if (this.cur.length) this.strokes.push(this.cur);
@@ -419,7 +440,7 @@ let showHelp = true;
 let lastVideoTime = -1, lastTs = 0, lastHand = null, lastCursor = null;
 let fps = 0, fpsShown = 0, fpsAt = 0, frames = 0, framesAt = 0;
 let errors = 0;
-const pointer = { down: false, pos: null, id: null };
+const pointer = { down: false, pos: null, id: null, queue: [] };   // queue: [kind, point, time] since the last frame
 
 // ---- layout
 function layout() {
@@ -676,14 +697,17 @@ function step() {
         cam.lost();
       }
     }
-    if (fresh || !live) {      // the pen moves once per new picture (every frame without a camera)
-      if (pointer.down || !live) {
-        writer.gesture = pointer.down ? "touch" : "ready";
-        writer.updatePen(pointer.down, pointer.pos, now);
-        lastCursor = pointer.pos;
-      } else {
-        lastCursor = handFrame(hand, now);
-      }
+    const touched = pointer.queue.length > 0;
+    if (touched) drainPointer();
+    if (pointer.down || touched) {   // finger / mouse on the screen: every event was applied above
+      writer.gesture = "touch";
+      lastCursor = pointer.pos;
+    } else if (!live) {
+      writer.gesture = "ready";
+      writer.updatePen(false, null, now);     // reads the letter once the pen has been up long enough
+      lastCursor = pointer.pos;
+    } else if (fresh) {              // the hand pen moves once per new camera picture
+      lastCursor = handFrame(hand, now);
     }
     if (now - framesAt >= 1) { fps = frames / (now - framesAt); frames = 0; framesAt = now; }
     draw(lastHand && live ? lastHand : null, lastCursor, now);
@@ -894,18 +918,41 @@ function onCameraState(state) {
 }
 
 // ------------------------------------------------------------------ input: touch / mouse writing, keys, buttons
+// The pen goes down on the pointerdown itself and every move (with the browser's coalesced in-between
+// points) is queued with its own time; step() applies them all, so a stroke keeps its start and its
+// shape at any frame rate.
+const eventTime = (e) => {      // event clock, if it is the same as performance.now() (it is in current browsers)
+  const t = e.timeStamp;
+  return t > 0 && Math.abs(t - performance.now()) < 2000 ? t / 1000 : clock();
+};
+function drainPointer() {
+  for (const [kind, pt, t] of pointer.queue) {
+    if (kind === "down") writer.touchDown(pt, t);
+    else if (kind === "move") writer.touchMove(pt, t);
+    else writer.touchUp(pt, t);
+  }
+  pointer.queue.length = 0;
+}
 canvas.addEventListener("pointerdown", (e) => {
   if (pointer.id !== null) return;
-  pointer.id = e.pointerId; pointer.down = true; pointer.pos = view.toVideo(e.clientX, e.clientY);
+  const pt = view.toVideo(e.clientX, e.clientY);
+  pointer.id = e.pointerId; pointer.down = true; pointer.pos = pt;
+  pointer.queue.push(["down", pt, eventTime(e)]);
   try { canvas.setPointerCapture(e.pointerId); } catch { /* fine without */ }
   e.preventDefault();
 });
 canvas.addEventListener("pointermove", (e) => {
   if (pointer.id !== null && e.pointerId !== pointer.id) return;
+  if (pointer.down) {
+    const all = typeof e.getCoalescedEvents === "function" ? e.getCoalescedEvents() : [];
+    for (const ev of all.length ? all : [e]) pointer.queue.push(["move", view.toVideo(ev.clientX, ev.clientY), eventTime(ev)]);
+  }
   if (e.pointerType === "mouse" || pointer.down) pointer.pos = view.toVideo(e.clientX, e.clientY);
 });
 const pointerUp = (e) => {
   if (e.pointerId !== pointer.id) return;
+  const pt = e.type === "pointerup" ? view.toVideo(e.clientX, e.clientY) : null;   // a cancel has no real position
+  pointer.queue.push(["up", pt, eventTime(e)]);
   pointer.id = null; pointer.down = false;
   if (e.pointerType !== "mouse") pointer.pos = null;
 };

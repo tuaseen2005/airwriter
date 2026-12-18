@@ -6,7 +6,7 @@
     { "name": "Air Writer", "path": "." }
   ],
   "settings": {
-    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+    "python.defaultInterpreterPath": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
     "python.terminal.activateEnvironment": true,
     "files.exclude": {
       "**/__pycache__": true,
@@ -33,68 +33,76 @@
         "name": "Air Writer (camera)",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/app.py",
-        "cwd": "${workspaceFolder}",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/app.py",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal"
       },
       {
         "name": "Air Writer - small letters too",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/app.py",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/app.py",
         "args": ["--small-letters"],
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal"
       },
       {
         "name": "Air Writer - practice mode",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/app.py",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/app.py",
         "args": ["--practice"],
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal"
       },
       {
         "name": "Air Writer - mouse (no camera)",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/app.py",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/app.py",
         "args": ["--mouse"],
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal"
       },
       {
         "name": "Self-test",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/app.py",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/app.py",
         "args": ["--selftest"],
-        "cwd": "${workspaceFolder}",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal"
       },
       {
         "name": "Fine-tune the letter network",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/finetune_letters.py",
-        "cwd": "${workspaceFolder}",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/finetune_letters.py",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal"
       },
       {
         "name": "Web version - export the network",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/export_web.py",
-        "cwd": "${workspaceFolder}",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/export_web.py",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal"
       },
       {
         "name": "Web version - run on this PC (localhost:8765)",
         "type": "debugpy",
         "request": "launch",
-        "program": "${workspaceFolder}/web_server.py",
-        "cwd": "${workspaceFolder}",
+        "python": "${workspaceFolder:Air Writer}/.venv/Scripts/python.exe",
+        "program": "${workspaceFolder:Air Writer}/web_server.py",
+        "cwd": "${workspaceFolder:Air Writer}",
         "console": "integratedTerminal",
         "serverReadyAction": { "pattern": "(http://localhost:\\d+)", "uriFormat": "%s", "action": "openExternally" }
       }
@@ -106,22 +114,22 @@
       {
         "label": "Build AirWriter.exe",
         "type": "shell",
-        "command": "${workspaceFolder}\\build_app.bat",
-        "options": { "cwd": "${workspaceFolder}" },
+        "command": "${workspaceFolder:Air Writer}\\build_app.bat",
+        "options": { "cwd": "${workspaceFolder:Air Writer}" },
         "problemMatcher": []
       },
       {
         "label": "Publish to GitHub (code + browser version)",
         "type": "shell",
-        "command": "powershell -ExecutionPolicy Bypass -File \"${workspaceFolder}\\publish_github.ps1\"",
-        "options": { "cwd": "${workspaceFolder}" },
+        "command": "powershell -ExecutionPolicy Bypass -File \"${workspaceFolder:Air Writer}\\publish_github.ps1\"",
+        "options": { "cwd": "${workspaceFolder:Air Writer}" },
         "problemMatcher": []
       },
       {
         "label": "Make the Desktop / Start menu shortcuts",
         "type": "shell",
-        "command": "powershell -ExecutionPolicy Bypass -File \"${workspaceFolder}\\make_shortcuts.ps1\"",
-        "options": { "cwd": "${workspaceFolder}" },
+        "command": "powershell -ExecutionPolicy Bypass -File \"${workspaceFolder:Air Writer}\\make_shortcuts.ps1\"",
+        "options": { "cwd": "${workspaceFolder:Air Writer}" },
         "problemMatcher": []
       }
     ]
